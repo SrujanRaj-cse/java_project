@@ -5,6 +5,7 @@ import com.example.tradeorder.order.InsufficientFundsException;
 import com.example.tradeorder.order.InsufficientSharesException;
 import com.example.tradeorder.order.IdempotencyConflictException;
 import com.example.tradeorder.order.OrderNotCancellableException;
+import com.example.tradeorder.portfolio.HoldingSeedConflictException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -25,7 +26,7 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class) public org.springframework.http.ResponseEntity<ErrorResponse> notFound(RuntimeException ex, HttpServletRequest req) { return response(HttpStatus.NOT_FOUND, ex.getMessage(), req); }
-    @ExceptionHandler({InsufficientFundsException.class, InsufficientSharesException.class, InactiveStockException.class, OrderNotCancellableException.class, IdempotencyConflictException.class, OptimisticLockingFailureException.class, DataIntegrityViolationException.class})
+    @ExceptionHandler({InsufficientFundsException.class, InsufficientSharesException.class, InactiveStockException.class, OrderNotCancellableException.class, IdempotencyConflictException.class, HoldingSeedConflictException.class, OptimisticLockingFailureException.class, DataIntegrityViolationException.class})
     public org.springframework.http.ResponseEntity<ErrorResponse> conflict(RuntimeException ex, HttpServletRequest req) { return response(HttpStatus.CONFLICT, ex.getMessage() == null ? "Conflicting update" : ex.getMessage(), req); }
     @ExceptionHandler(TransactionSystemException.class)
     public org.springframework.http.ResponseEntity<ErrorResponse> transactionFailure(TransactionSystemException ex, HttpServletRequest req) {

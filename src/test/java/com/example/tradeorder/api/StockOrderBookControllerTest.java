@@ -45,8 +45,8 @@ class StockOrderBookControllerTest {
         mvc.perform(get("/api/v1/stocks/AAPL/orderbook"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.symbol").value("AAPL"))
-                .andExpect(jsonPath("$.depth.bids[0].price").value(9.5))
-                .andExpect(jsonPath("$.depth.bids[0].quantity").value(12))
+                .andExpect(jsonPath("$.depth.bids[0].price").value("9.5000"))
+                .andExpect(jsonPath("$.depth.bids[0].quantity").value("12"))
                 .andExpect(jsonPath("$.depth.asks[0].orderCount").value(1));
     }
 }

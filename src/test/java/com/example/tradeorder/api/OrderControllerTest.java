@@ -64,17 +64,19 @@ class OrderControllerTest {
         when(service.placeOrder(eq(7L), eq("key-1"), any(PlaceOrderRequest.class))).thenReturn(new OrderPlacement(order(OrderStatus.NEW), false));
         mvc.perform(post("/api/v1/accounts/7/orders").header("Idempotency-Key", "key-1")
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"symbol":"AAPL","side":"BUY","price":10.0000,"quantity":2}
+                                {"symbol":"AAPL","side":"BUY","price":"10.0000","quantity":"2"}
                                 """))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("NEW"))
-                .andExpect(jsonPath("$.symbol").value("AAPL"));
+                .andExpect(jsonPath("$.symbol").value("AAPL"))
+                .andExpect(jsonPath("$.price").value("10.0000"))
+                .andExpect(jsonPath("$.quantity").value("2"));
     }
 
     @Test void replayReturns200() throws Exception {
         when(service.placeOrder(eq(7L), eq("key-1"), any(PlaceOrderRequest.class))).thenReturn(new OrderPlacement(order(OrderStatus.NEW), true));
         mvc.perform(post("/api/v1/accounts/7/orders").header("Idempotency-Key", "key-1")
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"symbol":"AAPL","side":"BUY","price":10,"quantity":2}
+                                {"symbol":"AAPL","side":"BUY","price":"10.0000","quantity":"2"}
                                 """))
                 .andExpect(status().isOk());
     }

@@ -46,9 +46,9 @@ class AccountControllerTest {
         mvc.perform(post("/api/v1/users/3/accounts").contentType(MediaType.APPLICATION_JSON).content("{\"currency\":\"USD\"}"))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.currency").value("USD"));
         when(service.listForUser(3L)).thenReturn(List.of(account()));
-        mvc.perform(get("/api/v1/users/3/accounts")).andExpect(status().isOk()).andExpect(jsonPath("$[0].available").value(20.0));
+        mvc.perform(get("/api/v1/users/3/accounts")).andExpect(status().isOk()).andExpect(jsonPath("$[0].available").value("20.0000"));
         when(service.get(8L)).thenReturn(account());
-        mvc.perform(get("/api/v1/accounts/8")).andExpect(status().isOk()).andExpect(jsonPath("$.reserved").value(5.0));
+        mvc.perform(get("/api/v1/accounts/8")).andExpect(status().isOk()).andExpect(jsonPath("$.reserved").value("5.0000"));
         when(service.deposit(8L, new BigDecimal("10.2500"))).thenReturn(account());
         mvc.perform(post("/api/v1/accounts/8/deposits").contentType(MediaType.APPLICATION_JSON).content("{\"amount\":10.2500}"))
                 .andExpect(status().isOk());

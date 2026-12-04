@@ -25,6 +25,22 @@ Compose waits for PostgreSQL's healthy check before starting the app. App health
 
 If host port 5432 is already used, start with `POSTGRES_PORT=55432 docker compose up --build`; the application connects to PostgreSQL over the Compose network either way.
 
+## Frontend
+
+The React + Vite trading desk is a separate app. Start the backend first, then run:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` requests to `http://localhost:8080`, so keep the Spring API running. Register or sign in, create a USD account if needed, then deposit cash. The Portfolio panel has a development-only **Seed demo shares** action for trying SELL orders. It is available only with Spring's `dev` profile (the local default).
+
+Validate the frontend bundle with `npm run build` from `frontend/`.
+
+Figma dashboard: [Trade Desk Dashboard](https://www.figma.com/design/sxpbPxJVsxAlIL8qjiLQGP).
+
 Run all unit and PostgreSQL Testcontainers checks with `mvn clean verify` (Docker must be available). To run just the app outside Compose, first start the `postgres` service, then run `mvn spring-boot:run`.
 
 ## Sample API flow
@@ -49,10 +65,12 @@ Then use that Bearer token:
 curl -X POST http://localhost:8080/api/v1/users/1/accounts -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"currency":"USD"}'
 curl -X POST http://localhost:8080/api/v1/accounts/1/deposits -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -d '{"amount":10000.00}'
+  -H 'Content-Type: application/json' -d '{"amount":"10000.0000"}'
 curl -X POST http://localhost:8080/api/v1/accounts/1/orders -H "Authorization: Bearer $TOKEN" \
   -H 'Idempotency-Key: order-001' -H 'Content-Type: application/json' \
-  -d '{"symbol":"AAPL","side":"BUY","price":190.0000,"quantity":2}'
+  -d '{"symbol":"AAPL","side":"BUY","price":"190.0000","quantity":"2"}'
+curl -X POST http://localhost:8080/api/v1/accounts/1/holdings/seed -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"symbol":"AAPL","quantity":"25","averageCost":"180.0000"}'
 curl http://localhost:8080/api/v1/stocks/AAPL/orderbook -H "Authorization: Bearer $TOKEN"
 curl http://localhost:8080/api/v1/accounts/1/portfolio -H "Authorization: Bearer $TOKEN"
 ```
