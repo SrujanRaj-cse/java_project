@@ -58,6 +58,7 @@ public class Stock extends AbstractEntity {
     public String getExchange() { return exchange; }
     public BigDecimal getLastTradedPrice() { return lastTradedPrice; }
     public boolean isActive() { return active; }
+    public void updateLastTradedPrice(BigDecimal price) { this.lastTradedPrice = price; }
     public List<Order> getOrders() { return orders; }
     public List<Holding> getHoldings() { return holdings; }
     public List<Trade> getTrades() { return trades; }

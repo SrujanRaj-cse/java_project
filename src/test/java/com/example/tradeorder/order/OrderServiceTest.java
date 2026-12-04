@@ -11,7 +11,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -44,11 +46,20 @@ class OrderServiceTest {
         orderService = new OrderService(orderRepository, accountRepository, stockRepository, holdingRepository);
         User owner = new User("owner@example.com", "Owner", Instant.now());
         account = new Account(owner, new BigDecimal("100.0000"), new BigDecimal("5.0000"), "USD", Instant.now());
-        stock = new Stock("AAPL", "Apple Inc.", "NASDAQ", new BigDecimal("10.0000"), true);
+        ReflectionTestUtils.setField(account, "id", 42L);
+        stock = Mockito.mock(Stock.class);
+        lenient().when(stock.getId()).thenReturn(7L);
+        lenient().when(stock.getSymbol()).thenReturn("AAPL");
+        lenient().when(stock.isActive()).thenReturn(true);
         lenient().when(orderRepository.findByAccountIdAndIdempotencyKey(42L, "key-1")).thenReturn(Optional.empty());
         lenient().when(accountRepository.findById(42L)).thenReturn(Optional.of(account));
         lenient().when(stockRepository.findBySymbol("AAPL")).thenReturn(Optional.of(stock));
-        lenient().when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        lenient().when(orderRepository.findOpenByStockId(7L)).thenReturn(java.util.List.of());
+        lenient().when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order saved = invocation.getArgument(0);
+            if (saved.getId() == null) ReflectionTestUtils.setField(saved, "id", 100L);
+            return saved;
+        });
     }
 
     @Test
@@ -76,7 +87,7 @@ class OrderServiceTest {
     void reservesSharesForSellOrder() {
         when(orderRepository.findByAccountIdAndIdempotencyKey(42L, "sell-key")).thenReturn(Optional.empty());
         Holding holding = new Holding(account, stock, 10, 2, new BigDecimal("8.0000"), Instant.now(), Instant.now());
-        when(holdingRepository.findByAccountIdAndStockId(anyLong(), isNull())).thenReturn(Optional.of(holding));
+        when(holdingRepository.findByAccountIdAndStockId(anyLong(), org.mockito.ArgumentMatchers.eq(7L))).thenReturn(Optional.of(holding));
 
         orderService.placeOrder(42L, "sell-key",
                 new PlaceOrderRequest("AAPL", Side.SELL, new BigDecimal("11.0000"), new BigDecimal("3")));
@@ -125,7 +136,7 @@ class OrderServiceTest {
     @Test
     void rejectsSellWhenNoHoldingExists() {
         when(orderRepository.findByAccountIdAndIdempotencyKey(42L, "sell-key")).thenReturn(Optional.empty());
-        when(holdingRepository.findByAccountIdAndStockId(42L, null)).thenReturn(Optional.empty());
+        when(holdingRepository.findByAccountIdAndStockId(42L, 7L)).thenReturn(Optional.empty());
         assertThrows(InsufficientSharesException.class, () -> orderService.placeOrder(42L, "sell-key",
                 new PlaceOrderRequest("AAPL", Side.SELL, new BigDecimal("10.0000"), new BigDecimal("1"))));
         verify(orderRepository, never()).save(any());
@@ -141,6 +152,18 @@ class OrderServiceTest {
                 OrderStatus.CANCELLED, "cancelled-key", Instant.now(), Instant.now());
         when(orderRepository.findDetailedById(91L)).thenReturn(Optional.of(cancelled));
         assertThrows(OrderNotCancellableException.class, () -> orderService.cancelOrder(91L));
+    }
+
+
+    @Test
+    void rejectsSameIdempotencyKeyWithDifferentOrderBody() {
+        Order original = new Order(account, stock, Side.BUY, new BigDecimal("10.0000"), 2, 0,
+                OrderStatus.NEW, "key-1", Instant.now(), Instant.now());
+        when(orderRepository.findByAccountIdAndIdempotencyKey(42L, "key-1")).thenReturn(Optional.of(original));
+
+        assertThrows(IdempotencyConflictException.class, () -> orderService.placeOrder(42L, "key-1",
+                new PlaceOrderRequest("AAPL", Side.BUY, new BigDecimal("10.0000"), new BigDecimal("3"))));
+        verify(accountRepository, never()).findById(any());
     }
 
 }

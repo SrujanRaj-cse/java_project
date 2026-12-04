@@ -111,4 +111,14 @@ public class Order extends AbstractEntity {
         updatedAt = Instant.now();
         return unfilled;
     }
+
+    public void applyFill(long fillQuantity) {
+        if (fillQuantity <= 0 || filledQuantity + fillQuantity > quantity
+                || status == OrderStatus.CANCELLED || status == OrderStatus.FILLED || status == OrderStatus.REJECTED) {
+            throw new IllegalArgumentException("Fill quantity is invalid for this order");
+        }
+        filledQuantity += fillQuantity;
+        status = filledQuantity == quantity ? OrderStatus.FILLED : OrderStatus.PARTIALLY_FILLED;
+        updatedAt = Instant.now();
+    }
 }

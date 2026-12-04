@@ -23,6 +23,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
@@ -134,6 +135,17 @@ class OrderControllerTest {
                                 """))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/v1/accounts/7/orders?page=-1")).andExpect(status().isBadRequest());
+    }
+
+
+    @Test void databaseIdempotencyUniqueViolationIsConflictNotServerError() throws Exception {
+        when(service.placeOrder(eq(7L), eq("raced-key"), any(PlaceOrderRequest.class)))
+                .thenThrow(new DataIntegrityViolationException("uq_orders_account_idempotency_key"));
+        mvc.perform(post("/api/v1/accounts/7/orders").header("Idempotency-Key", "raced-key")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"symbol":"AAPL","side":"BUY","price":1,"quantity":1}
+                                """))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.status").value(409));
     }
 
 }

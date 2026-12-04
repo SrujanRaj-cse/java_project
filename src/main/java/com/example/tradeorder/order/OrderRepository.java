@@ -14,7 +14,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("select o from Order o where o.stock.id = :stockId " +
             "and o.status in (com.example.tradeorder.order.OrderStatus.NEW, " +
             "com.example.tradeorder.order.OrderStatus.PARTIALLY_FILLED) " +
-            "order by o.createdAt asc")
+            "order by o.createdAt asc, o.id asc")
     java.util.List<Order> findOpenByStockId(@Param("stockId") Long stockId);
 
     @Query("select o from Order o where o.account.id = :accountId " +

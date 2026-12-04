@@ -8,8 +8,10 @@ trade settlement, portfolio holdings, and audit history.
 Layered request flow: controller -> service -> repository. DTOs separate the REST
 contract from JPA entities. Code is organized by feature (`user`, `account`, `stock`,
 `order`, `trade`, `portfolio`, `audit`, and `common`). PostgreSQL is the source of
-truth; the matching book is an in-memory index rebuilt from open orders. Order and
-settlement operations will be transactional, and every action will be audited.
+truth; the matching book is an in-memory index rebuilt from open orders. The
+matching engine is plain Java, with no Spring or database dependency. Order
+matching writes and trade rows share the order transaction; the in-memory book
+is rebuilt only after commit. Cash and holding settlement remains a Phase 4 hook.
 
 ## Domain design
 
@@ -40,8 +42,9 @@ Base path: `/api/v1`. Swagger UI is available at `http://localhost:8080/swagger-
 - `POST /users/{userId}/accounts`, `GET /users/{userId}/accounts`
 - `GET /accounts/{id}`, `POST /accounts/{id}/deposits`
 - `GET /stocks`, `GET /stocks/{symbol}`
+- `GET /stocks/{symbol}/orderbook` (top ten aggregated price levels)
 - `POST /accounts/{id}/orders` (requires `Idempotency-Key`), `GET /accounts/{id}/orders`
 - `GET /orders/{orderId}`, `DELETE /orders/{orderId}`
 - `GET /accounts/{id}/portfolio`, `GET /accounts/{id}/trades`
 
-Order placement reserves the full limit notional for BUY orders or available shares for SELL orders. Orders remain `NEW` until the matching-engine phase. Repeating an idempotency key within an account returns the original order. Successful user/account/deposit/order state changes and idempotency replays append audit records in the same transaction. Error responses use the common JSON contract and include `X-Correlation-Id`.
+Order placement reserves the full limit notional for BUY orders or available shares for SELL orders. Matching follows price-time priority: bids rank highest price first, asks lowest price first, and orders at one price rank by creation time then id. A trade uses the resting order's price. Self-trades are skipped while the resting order remains in the book. `GET /api/v1/stocks/{symbol}/orderbook` returns the top ten aggregated levels on each side. Repeating an idempotency key within an account returns the original order only when the request body matches; a different body conflicts. Successful user/account/deposit/order state changes and idempotency replays append audit records in the same transaction. Error responses use the common JSON contract and include `X-Correlation-Id`.
