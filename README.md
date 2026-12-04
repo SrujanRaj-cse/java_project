@@ -34,4 +34,14 @@ Check application health at `http://localhost:8080/actuator/health`.
 
 ## API
 
-Base path: `/api/v1`. Endpoint details will be added as the API phase is implemented.
+Base path: `/api/v1`. Swagger UI is available at `http://localhost:8080/swagger-ui.html`; the OpenAPI document is at `/v3/api-docs`.
+
+- `POST /users`, `GET /users/{id}`
+- `POST /users/{userId}/accounts`, `GET /users/{userId}/accounts`
+- `GET /accounts/{id}`, `POST /accounts/{id}/deposits`
+- `GET /stocks`, `GET /stocks/{symbol}`
+- `POST /accounts/{id}/orders` (requires `Idempotency-Key`), `GET /accounts/{id}/orders`
+- `GET /orders/{orderId}`, `DELETE /orders/{orderId}`
+- `GET /accounts/{id}/portfolio`, `GET /accounts/{id}/trades`
+
+Order placement reserves the full limit notional for BUY orders or available shares for SELL orders. Orders remain `NEW` until the matching-engine phase. Repeating an idempotency key within an account returns the original order. Successful user/account/deposit/order state changes and idempotency replays append audit records in the same transaction. Error responses use the common JSON contract and include `X-Correlation-Id`.

@@ -69,4 +69,19 @@ public class Holding extends AbstractEntity {
     public long getVersion() { return version; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+
+    public long getAvailableQuantity() { return quantity - reservedQuantity; }
+
+    public void reserveShares(long shares) {
+        if (getAvailableQuantity() < shares) {
+            throw new com.example.tradeorder.order.InsufficientSharesException("Available shares are insufficient");
+        }
+        reservedQuantity += shares;
+        updatedAt = Instant.now();
+    }
+
+    public void releaseShares(long shares) {
+        reservedQuantity -= shares;
+        updatedAt = Instant.now();
+    }
 }

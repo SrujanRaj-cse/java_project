@@ -101,4 +101,14 @@ public class Order extends AbstractEntity {
     public long getVersion() { return version; }
     public List<Trade> getBuyTrades() { return buyTrades; }
     public List<Trade> getSellTrades() { return sellTrades; }
+
+    public long cancel() {
+        if (status == OrderStatus.FILLED || status == OrderStatus.CANCELLED) {
+            throw new OrderNotCancellableException("Order is already " + status);
+        }
+        long unfilled = quantity - filledQuantity;
+        status = OrderStatus.CANCELLED;
+        updatedAt = Instant.now();
+        return unfilled;
+    }
 }

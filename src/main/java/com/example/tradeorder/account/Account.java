@@ -71,4 +71,17 @@ public class Account extends AbstractEntity {
     public void setCashBalance(BigDecimal cashBalance) {
         this.cashBalance = cashBalance;
     }
+
+    public BigDecimal getAvailableCash() { return cashBalance.subtract(reservedCash); }
+
+    public void deposit(BigDecimal amount) { cashBalance = cashBalance.add(amount); }
+
+    public void reserveCash(BigDecimal amount) {
+        if (getAvailableCash().compareTo(amount) < 0) {
+            throw new com.example.tradeorder.order.InsufficientFundsException("Available cash is insufficient");
+        }
+        reservedCash = reservedCash.add(amount);
+    }
+
+    public void releaseCash(BigDecimal amount) { reservedCash = reservedCash.subtract(amount); }
 }

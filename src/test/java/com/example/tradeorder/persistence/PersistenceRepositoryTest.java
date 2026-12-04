@@ -6,6 +6,8 @@ import com.example.tradeorder.order.Order;
 import com.example.tradeorder.order.OrderRepository;
 import com.example.tradeorder.order.OrderStatus;
 import com.example.tradeorder.order.Side;
+import com.example.tradeorder.portfolio.Holding;
+import com.example.tradeorder.portfolio.HoldingRepository;
 import com.example.tradeorder.stock.Stock;
 import com.example.tradeorder.stock.StockRepository;
 import com.example.tradeorder.user.User;
@@ -57,6 +59,7 @@ class PersistenceRepositoryTest {
     @Autowired AccountRepository accountRepository;
     @Autowired StockRepository stockRepository;
     @Autowired OrderRepository orderRepository;
+    @Autowired HoldingRepository holdingRepository;
     @Autowired jakarta.persistence.EntityManager entityManager;
 
     private User user;
@@ -87,6 +90,46 @@ class PersistenceRepositoryTest {
     void rejectsReservedCashGreaterThanBalance() {
         assertThrows(DataIntegrityViolationException.class, () ->
                 accountRepository.saveAndFlush(new Account(user, new BigDecimal("5.0000"), new BigDecimal("6.0000"), "USD", Instant.now())));
+    }
+
+    @Test
+    void rejectsNegativeHoldingQuantity() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+                holdingRepository.saveAndFlush(new Holding(account, stock, -1, 0, BigDecimal.ZERO, Instant.now(), Instant.now())));
+    }
+
+    @Test
+    void rejectsReservedQuantityGreaterThanHolding() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+                holdingRepository.saveAndFlush(new Holding(account, stock, 3, 4, BigDecimal.ZERO, Instant.now(), Instant.now())));
+    }
+
+    @Test
+    void rejectsNonPositiveOrderPrice() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+                orderRepository.saveAndFlush(new Order(account, stock, Side.BUY, BigDecimal.ZERO, 1, 0,
+                        OrderStatus.NEW, "invalid-price", Instant.now(), Instant.now())));
+    }
+
+    @Test
+    void rejectsNonPositiveOrderQuantity() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+                orderRepository.saveAndFlush(new Order(account, stock, Side.BUY, new BigDecimal("1.0000"), 0, 0,
+                        OrderStatus.NEW, "invalid-quantity", Instant.now(), Instant.now())));
+    }
+
+    @Test
+    void rejectsOrderFilledBeyondItsQuantity() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+                orderRepository.saveAndFlush(new Order(account, stock, Side.BUY, new BigDecimal("1.0000"), 1, 2,
+                        OrderStatus.PARTIALLY_FILLED, "overfilled", Instant.now(), Instant.now())));
+    }
+
+    @Test
+    void rejectsNullIdempotencyKey() {
+        assertThrows(DataIntegrityViolationException.class, () ->
+                orderRepository.saveAndFlush(new Order(account, stock, Side.BUY, new BigDecimal("1.0000"), 1, 0,
+                        OrderStatus.NEW, null, Instant.now(), Instant.now())));
     }
 
     @Test

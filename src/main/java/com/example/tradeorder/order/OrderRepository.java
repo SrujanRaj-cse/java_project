@@ -25,4 +25,7 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
                                                   Pageable pageable);
 
     Optional<Order> findByAccountIdAndIdempotencyKey(Long accountId, String idempotencyKey);
+
+    @EntityGraph(attributePaths = {"account", "stock"})
+    Optional<Order> findDetailedById(Long id);
 }
