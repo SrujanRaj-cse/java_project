@@ -1,13 +1,12 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: trade-order-postgres
     environment:
       POSTGRES_DB: trade_order
       POSTGRES_USER: trade_app
-      POSTGRES_PASSWORD: trade_local
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-trade_local}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -15,6 +14,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/trade_order
+      DB_USERNAME: trade_app
+      DB_PASSWORD: ${DB_PASSWORD:-trade_local}
+      JWT_SECRET: ${JWT_SECRET:-local-development-secret-change-before-deploy-32bytes}
+      JWT_EXPIRY_SECONDS: ${JWT_EXPIRY_SECONDS:-3600}
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
 
 volumes:
   postgres_data:
