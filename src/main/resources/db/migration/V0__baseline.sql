@@ -1,0 +1,1 @@
+-- Empty baseline: Flyway is enabled from Phase 0, before domain migrations arrive in Phase 1.
