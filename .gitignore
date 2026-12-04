@@ -10,3 +10,4 @@
 *.pem
 *.key
 .DS_Store
+.INTERVIEW_PREP.md
