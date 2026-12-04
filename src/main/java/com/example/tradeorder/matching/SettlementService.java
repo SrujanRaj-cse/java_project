@@ -1,8 +1,8 @@
 package com.example.tradeorder.matching;
 
 import com.example.tradeorder.trade.Trade;
+import java.util.List;
 
-/** Phase 4 will replace this no-op with atomic cash and holdings settlement. */
 public interface SettlementService {
-    void settle(Trade trade);
+    void settle(List<Trade> trades);
 }

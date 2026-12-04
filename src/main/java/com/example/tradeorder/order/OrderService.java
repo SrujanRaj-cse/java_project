@@ -23,6 +23,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -80,7 +81,7 @@ public class OrderService {
         this.recovery = recovery;
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public OrderPlacement placeOrder(long accountId, String key, PlaceOrderRequest request) {
         if (key == null || key.isBlank() || key.length() > 128) {
             throw new IllegalArgumentException("Idempotency-Key must contain 1 to 128 non-blank characters");
@@ -138,7 +139,7 @@ public class OrderService {
         return orderRepository.findDetailedById(id).orElseThrow(() -> new ResourceNotFoundException("Order " + id + " was not found"));
     }
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Order cancelOrder(long id) {
         Order order = get(id);
         long stockId = order.getStock().getId();
@@ -166,6 +167,7 @@ public class OrderService {
 
     private void applyMatches(Order incoming, Stock stock, MatchResult result) {
         Map<Long, Order> loaded = new HashMap<>();
+        java.util.List<Trade> persistedTrades = new java.util.ArrayList<>();
         loaded.put(incoming.getId(), incoming);
         for (MatchTrade match : result.trades()) {
             Order buy = loaded.computeIfAbsent(match.buyOrderId(), this::loadOrder);
@@ -176,12 +178,13 @@ public class OrderService {
             if (!sell.equals(buy)) orderRepository.save(sell);
             Trade trade = new Trade(stock, buy, sell, match.price(), match.quantity(), Instant.now());
             Trade persisted = tradeRepository.save(trade);
-            settlementService.settle(persisted);
+            persistedTrades.add(persisted);
             stock.updateLastTradedPrice(match.price());
             auditService.record("TRADE", persisted.getId(), "EXECUTED", null,
                     "{\"buyOrderId\":" + match.buyOrderId() + ",\"sellOrderId\":" + match.sellOrderId()
                             + ",\"price\":\"" + match.price().toPlainString() + "\",\"quantity\":" + match.quantity() + "}");
         }
+        settlementService.settle(persistedTrades);
     }
 
     private Order loadOrder(Long id) {

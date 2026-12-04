@@ -72,6 +72,8 @@ public class Account extends AbstractEntity {
         this.cashBalance = cashBalance;
     }
 
+    public void setReservedCash(BigDecimal reservedCash) { this.reservedCash = reservedCash; }
+
     public BigDecimal getAvailableCash() { return cashBalance.subtract(reservedCash); }
 
     public void deposit(BigDecimal amount) { cashBalance = cashBalance.add(amount); }

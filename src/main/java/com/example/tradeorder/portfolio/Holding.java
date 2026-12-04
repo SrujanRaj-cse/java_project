@@ -13,6 +13,7 @@ import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Version;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 
 @Entity
@@ -82,6 +83,26 @@ public class Holding extends AbstractEntity {
 
     public void releaseShares(long shares) {
         reservedQuantity -= shares;
+        updatedAt = Instant.now();
+    }
+
+    public void settleSale(long shares) {
+        if (shares <= 0 || shares > quantity || shares > reservedQuantity) {
+            throw new IllegalArgumentException("Sale quantity must be reserved and available");
+        }
+        quantity -= shares;
+        reservedQuantity -= shares;
+        if (quantity == 0) averageCost = BigDecimal.ZERO.setScale(4);
+        updatedAt = Instant.now();
+    }
+
+    public void applyPurchase(long shares, BigDecimal price) {
+        if (shares <= 0 || price.signum() <= 0) throw new IllegalArgumentException("Purchase must be positive");
+        long combinedQuantity = Math.addExact(quantity, shares);
+        BigDecimal previousCost = averageCost.multiply(BigDecimal.valueOf(quantity));
+        BigDecimal newCost = price.multiply(BigDecimal.valueOf(shares));
+        averageCost = previousCost.add(newCost).divide(BigDecimal.valueOf(combinedQuantity), 4, RoundingMode.HALF_UP);
+        quantity = combinedQuantity;
         updatedAt = Instant.now();
     }
 }
