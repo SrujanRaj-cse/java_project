@@ -39,6 +39,10 @@ public class GlobalExceptionHandler {
         }
         return response(HttpStatus.INTERNAL_SERVER_ERROR, "Transaction could not be completed", req);
     }
+    @ExceptionHandler(org.springframework.security.authentication.BadCredentialsException.class)
+    public org.springframework.http.ResponseEntity<ErrorResponse> unauthorized(RuntimeException ex, HttpServletRequest req) { return response(HttpStatus.UNAUTHORIZED, "Invalid email or password", req); }
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public org.springframework.http.ResponseEntity<ErrorResponse> forbidden(RuntimeException ex, HttpServletRequest req) { return response(HttpStatus.FORBIDDEN, "Access denied", req); }
     @ExceptionHandler({MethodArgumentNotValidException.class, ConstraintViolationException.class, MissingRequestHeaderException.class, MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class, HttpMessageNotReadableException.class, IllegalArgumentException.class})
     public org.springframework.http.ResponseEntity<ErrorResponse> badRequest(Exception ex, HttpServletRequest req) {
         String message = ex instanceof MethodArgumentNotValidException invalid ? invalid.getBindingResult().getFieldErrors().stream().map(e -> e.getField()+" "+e.getDefaultMessage()).collect(Collectors.joining("; ")) : ex.getMessage();

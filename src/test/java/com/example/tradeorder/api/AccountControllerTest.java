@@ -14,6 +14,9 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
+import com.example.tradeorder.security.SecurityConfiguration;
+import com.example.tradeorder.security.OwnershipGuard;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -26,10 +29,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(AccountController.class)
-@Import({GlobalExceptionHandler.class, CorrelationIdFilter.class})
+@Import({GlobalExceptionHandler.class, CorrelationIdFilter.class, SecurityConfiguration.class})
+@WithMockUser(username="3")
 class AccountControllerTest {
     @Autowired MockMvc mvc;
     @MockBean AccountService service;
+    @MockBean OwnershipGuard ownershipGuard;
 
     private Account account() {
         return new Account(new User("owner@example.com", "Owner", Instant.now()),

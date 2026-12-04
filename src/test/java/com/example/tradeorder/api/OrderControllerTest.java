@@ -25,6 +25,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.security.test.context.support.WithMockUser;
+import com.example.tradeorder.security.SecurityConfiguration;
+import com.example.tradeorder.security.OwnershipGuard;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -33,6 +37,7 @@ import java.util.Optional;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -40,14 +45,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(OrderController.class)
-@Import({GlobalExceptionHandler.class, CorrelationIdFilter.class})
+@Import({GlobalExceptionHandler.class, CorrelationIdFilter.class, SecurityConfiguration.class})
+@WithMockUser(username="7")
 class OrderControllerTest {
     @Autowired MockMvc mvc;
     @MockBean OrderService service;
+    @MockBean OwnershipGuard ownershipGuard;
 
     private Order order(OrderStatus state) {
         User user = new User("test@example.com", "Test", Instant.now());
         Account account = new Account(user, new BigDecimal("100.0000"), BigDecimal.ZERO.setScale(4), "USD", Instant.now());
+        ReflectionTestUtils.setField(account, "id", 7L);
         Stock stock = new Stock("AAPL", "Apple", "NASDAQ", new BigDecimal("10.0000"), true);
         return new Order(account, stock, Side.BUY, new BigDecimal("10.0000"), 2, 0, state, "key", Instant.now(), Instant.now());
     }
@@ -111,6 +119,7 @@ class OrderControllerTest {
     @Test void mapsNotFoundAndNotCancellable() throws Exception {
         when(service.get(99L)).thenThrow(new ResourceNotFoundException("missing"));
         mvc.perform(get("/api/v1/orders/99")).andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
+        doReturn(order(OrderStatus.FILLED)).when(service).get(99L);
         when(service.cancelOrder(99L)).thenThrow(new OrderNotCancellableException("filled"));
         mvc.perform(delete("/api/v1/orders/99")).andExpect(status().isConflict()).andExpect(jsonPath("$.path").value("/api/v1/orders/99"));
     }

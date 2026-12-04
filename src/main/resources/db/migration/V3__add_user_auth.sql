@@ -1,0 +1,6 @@
+ALTER TABLE users
+    ADD COLUMN password_hash VARCHAR(100) NOT NULL DEFAULT '!disabled',
+    ADD COLUMN role VARCHAR(16) NOT NULL DEFAULT 'USER';
+
+ALTER TABLE users
+    ADD CONSTRAINT ck_users_role CHECK (role IN ('USER', 'ADMIN'));

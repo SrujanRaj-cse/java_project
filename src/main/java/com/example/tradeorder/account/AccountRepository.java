@@ -10,6 +10,8 @@ import java.util.List;
 
 public interface AccountRepository extends JpaRepository<Account, Long> {
     List<Account> findByUserId(Long userId);
+    @Query("select (count(a) > 0) from Account a where a.id = :accountId and a.user.id = :userId")
+    boolean existsByIdAndUserId(@Param("accountId") long accountId, @Param("userId") long userId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select a from Account a where a.id in :ids order by a.id")

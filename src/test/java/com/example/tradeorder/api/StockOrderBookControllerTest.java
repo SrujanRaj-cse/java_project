@@ -14,6 +14,8 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.context.support.WithMockUser;
+import com.example.tradeorder.security.SecurityConfiguration;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -24,7 +26,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(com.example.tradeorder.stock.StockController.class)
-@Import(MatchingEngine.class)
+@Import({MatchingEngine.class, SecurityConfiguration.class})
+@WithMockUser
 class StockOrderBookControllerTest {
     @Autowired MockMvc mvc;
     @MockBean StockService stockService;
