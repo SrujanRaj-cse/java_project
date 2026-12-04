@@ -30,6 +30,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -147,10 +152,66 @@ class MatchingIntegrationTest {
         assertThat(sellerHoldingAfterRollback.getReservedQuantity()).isEqualTo(2L);
     }
 
+    @Test
+    void fiftyParallelOrdersPreserveCashShareAndIdempotencyInvariants() throws Exception {
+        Stock stock = createStock();
+        Account account = createAccount("parallel", new BigDecimal("10.0000"));
+        holdingRepository.saveAndFlush(new Holding(account, stock, 10, 0,
+                new BigDecimal("5.0000"), Instant.now(), Instant.now()));
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(20);
+        try {
+            java.util.List<Future<Boolean>> results = new java.util.ArrayList<>();
+            for (int i = 0; i < 50; i++) {
+                final int index = i;
+                results.add(executor.submit(() -> {
+                    start.await();
+                    Side side = index < 25 ? Side.BUY : Side.SELL;
+                    String key = "parallel-" + index + "-" + UUID.randomUUID();
+                    try {
+                        orderService.placeOrder(account.getId(), key,
+                                new PlaceOrderRequest(stock.getSymbol(), side, BigDecimal.ONE, BigDecimal.ONE));
+                        return true;
+                    } catch (com.example.tradeorder.order.InsufficientFundsException
+                             | com.example.tradeorder.order.InsufficientSharesException expected) {
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+            long accepted = 0;
+            for (Future<Boolean> result : results) if (result.get(30, TimeUnit.SECONDS)) accepted++;
+            assertThat(accepted).isEqualTo(20);
+        } finally {
+            executor.shutdownNow();
+        }
+
+        Account after = accountRepository.findById(account.getId()).orElseThrow();
+        Holding holdingAfter = holdingRepository.findByAccountIdAndStockId(account.getId(), stock.getId()).orElseThrow();
+        java.util.List<Order> accountOrders = orderRepository.findAll().stream()
+                .filter(order -> order.getAccount().getId().equals(account.getId())).toList();
+        assertThat(after.getCashBalance()).isEqualByComparingTo("10.0000");
+        assertThat(after.getReservedCash()).isEqualByComparingTo("10.0000");
+        assertThat(after.getAvailableCash()).isNotNegative();
+        assertThat(holdingAfter.getQuantity()).isEqualTo(10L);
+        assertThat(holdingAfter.getReservedQuantity()).isEqualTo(10L);
+        assertThat(holdingAfter.getReservedQuantity()).isLessThanOrEqualTo(holdingAfter.getQuantity());
+        assertThat(accountOrders).hasSize(20);
+        assertThat(accountOrders.stream().map(Order::getIdempotencyKey).distinct()).hasSize(20);
+        assertThat(matchingEngine.depth(stock.getId(), 10).bids()).singleElement()
+                .satisfies(level -> assertThat(level.quantity()).isEqualTo(10L));
+        assertThat(matchingEngine.depth(stock.getId(), 10).asks()).singleElement()
+                .satisfies(level -> assertThat(level.quantity()).isEqualTo(10L));
+    }
+
     private Account createAccount(String label) {
+        return createAccount(label, new BigDecimal("1000.0000"));
+    }
+
+    private Account createAccount(String label, BigDecimal cash) {
         String email = label + "-" + UUID.randomUUID() + "@example.com";
         User user = userRepository.saveAndFlush(new User(email, label, Instant.now()));
-        return accountRepository.saveAndFlush(new Account(user, new BigDecimal("1000.0000"),
+        return accountRepository.saveAndFlush(new Account(user, cash,
                 BigDecimal.ZERO.setScale(4), "USD", Instant.now()));
     }
 

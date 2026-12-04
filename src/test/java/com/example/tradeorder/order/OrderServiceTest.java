@@ -37,13 +37,13 @@ class OrderServiceTest {
     @Mock StockRepository stockRepository;
     @Mock HoldingRepository holdingRepository;
 
-    private OrderService orderService;
+    private OrderTransactionService orderService;
     private Account account;
     private Stock stock;
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderService(orderRepository, accountRepository, stockRepository, holdingRepository);
+        orderService = new OrderTransactionService(orderRepository, accountRepository, stockRepository, holdingRepository);
         User owner = new User("owner@example.com", "Owner", Instant.now());
         account = new Account(owner, new BigDecimal("100.0000"), new BigDecimal("5.0000"), "USD", Instant.now());
         ReflectionTestUtils.setField(account, "id", 42L);
@@ -76,6 +76,7 @@ class OrderServiceTest {
     void rejectsBuyWhenAvailableCashIsInsufficient() {
         account = new Account(new User("owner@example.com", "Owner", Instant.now()),
                 new BigDecimal("20.0000"), new BigDecimal("5.0000"), "USD", Instant.now());
+        ReflectionTestUtils.setField(account, "id", 42L);
         when(accountRepository.findById(42L)).thenReturn(Optional.of(account));
 
         assertThrows(InsufficientFundsException.class, () -> orderService.placeOrder(42L, "key-1",
@@ -87,7 +88,7 @@ class OrderServiceTest {
     void reservesSharesForSellOrder() {
         when(orderRepository.findByAccountIdAndIdempotencyKey(42L, "sell-key")).thenReturn(Optional.empty());
         Holding holding = new Holding(account, stock, 10, 2, new BigDecimal("8.0000"), Instant.now(), Instant.now());
-        when(holdingRepository.findByAccountIdAndStockId(anyLong(), org.mockito.ArgumentMatchers.eq(7L))).thenReturn(Optional.of(holding));
+        when(holdingRepository.findForUpdate(anyLong(), org.mockito.ArgumentMatchers.eq(7L))).thenReturn(Optional.of(holding));
 
         orderService.placeOrder(42L, "sell-key",
                 new PlaceOrderRequest("AAPL", Side.SELL, new BigDecimal("11.0000"), new BigDecimal("3")));
@@ -113,6 +114,7 @@ class OrderServiceTest {
     void cancellationReleasesOnlyUnfilledBuyReservation() {
         account = new Account(new User("owner@example.com", "Owner", Instant.now()),
                 new BigDecimal("100.0000"), new BigDecimal("40.0000"), "USD", Instant.now());
+        ReflectionTestUtils.setField(account, "id", 42L);
         Order partial = new Order(account, stock, Side.BUY, new BigDecimal("10.0000"), 5, 1,
                 OrderStatus.PARTIALLY_FILLED, "partial-key", Instant.now(), Instant.now());
         when(orderRepository.findDetailedById(8L)).thenReturn(Optional.of(partial));
@@ -136,7 +138,6 @@ class OrderServiceTest {
     @Test
     void rejectsSellWhenNoHoldingExists() {
         when(orderRepository.findByAccountIdAndIdempotencyKey(42L, "sell-key")).thenReturn(Optional.empty());
-        when(holdingRepository.findByAccountIdAndStockId(42L, 7L)).thenReturn(Optional.empty());
         assertThrows(InsufficientSharesException.class, () -> orderService.placeOrder(42L, "sell-key",
                 new PlaceOrderRequest("AAPL", Side.SELL, new BigDecimal("10.0000"), new BigDecimal("1"))));
         verify(orderRepository, never()).save(any());

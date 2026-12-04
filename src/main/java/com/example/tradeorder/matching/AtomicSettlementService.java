@@ -24,6 +24,14 @@ public class AtomicSettlementService implements SettlementService {
         this.holdingRepository = holdingRepository;
     }
 
+    /** Locks every participant before any cash or share reservation is mutated. */
+    @Override
+    @Transactional
+    public void lockAccounts(List<Long> accountIds) {
+        List<Long> orderedIds = accountIds.stream().distinct().sorted().toList();
+        if (!orderedIds.isEmpty()) accountRepository.findAllForSettlement(orderedIds);
+    }
+
     /** Uses the caller's order transaction so fills, cash, holdings, and trades commit together. */
     @Override
     @Transactional

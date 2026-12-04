@@ -8,9 +8,9 @@ import com.example.tradeorder.order.OrderNotCancellableException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class) public org.springframework.http.ResponseEntity<ErrorResponse> notFound(RuntimeException ex, HttpServletRequest req) { return response(HttpStatus.NOT_FOUND, ex.getMessage(), req); }
-    @ExceptionHandler({InsufficientFundsException.class, InsufficientSharesException.class, InactiveStockException.class, OrderNotCancellableException.class, IdempotencyConflictException.class, ObjectOptimisticLockingFailureException.class, DataIntegrityViolationException.class})
+    @ExceptionHandler({InsufficientFundsException.class, InsufficientSharesException.class, InactiveStockException.class, OrderNotCancellableException.class, IdempotencyConflictException.class, OptimisticLockingFailureException.class, DataIntegrityViolationException.class})
     public org.springframework.http.ResponseEntity<ErrorResponse> conflict(RuntimeException ex, HttpServletRequest req) { return response(HttpStatus.CONFLICT, ex.getMessage() == null ? "Conflicting update" : ex.getMessage(), req); }
     @ExceptionHandler(TransactionSystemException.class)
     public org.springframework.http.ResponseEntity<ErrorResponse> transactionFailure(TransactionSystemException ex, HttpServletRequest req) {
